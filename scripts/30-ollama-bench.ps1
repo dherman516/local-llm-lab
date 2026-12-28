@@ -41,7 +41,7 @@ foreach ($model in $Models) {
                     eval_tokens = $toks
                     eval_seconds = [math]::Round($evalSec, 2)
                     tok_per_sec = if ($evalSec -gt 0) { [math]::Round($toks / $evalSec, 2) } else { $null }
-                    load_seconds = [math]::Round(($r.load_duration ?? 0) / 1e9, 2)
+                    load_seconds = [math]::Round(([double]$r.load_duration) / 1e9, 2)
                     wall_seconds = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
                 })
                 Write-BenchLog ("  run {0}: {1} tok/s" -f $i, $rows[-1].tok_per_sec) $log
