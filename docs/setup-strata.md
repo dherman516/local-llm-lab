@@ -1,6 +1,10 @@
 # Strata Setup & Install
 
 How Strata was installed and configured on this machine (Windows 11 Pro).
+Strata is used in **two setups** on this box:
+
+1. **Strata native inference** — Strata's own engine serving Qwen4-35B-A3B
+2. **Strata + Ollama** — Ollama serving vision models for image work
 
 ## Install
 
@@ -15,28 +19,68 @@ How Strata was installed and configured on this machine (Windows 11 Pro).
 |-----------|------|
 | Terminal / CLI | `%LOCALAPPDATA%\Strata\terminal\current` |
 | Bundled Python (3.12.15) | `%LOCALAPPDATA%\Strata\components\control\0.1.93\python\python.exe` |
-| Agent data / skills | `%USERPROFILE%\.strata\data\agent\skills-live` |
+| Engine components | `%LOCALAPPDATA%\Strata\components` (control, shapes) |
+| Agent data / skills | `%USERPROFILE%\.strata\data\agent` |
+| Local model configs | `%USERPROFILE%\.strata\models` |
 | Workspace | `C:\Users\dherm\Documents\Strata\Workspace` |
+
+## Setup 1 — Strata native inference (Qwen)
+
+Strata runs Qwen4-35B-A3B with its own inference engine (`strata serve` /
+`strata launch`), no Ollama involved.
+
+Installed run configs (`strata models list`):
+
+| Config | State |
+|--------|-------|
+| `qwen4-35b-a3b-gsq-rco-iq3_xxs` | present — the compact/quantized build used for daily agent work |
+| `qwen4-35b-a3b-balanced` | present — higher-quality alternative config |
+
+Useful Strata subcommands for this setup:
+
+```powershell
+strata doctor          # read-only check of engine components
+strata models list     # installed local model run configs
+strata models inspect  # inspect a run config and its components
+strata bench           # explicit serving benchmark with JSON evidence
+strata engine          # engine tuning and component actions
+strata tune            # tuning presets
+strata topo            # measured GPU topology (PCIe, peer-to-peer)
+```
+
+The Qwen4-35B-A3B model is a mixture-of-experts (~3B active parameters),
+which is why it is practical on this CPU-only machine — see hardware.md.
+
+## Setup 2 — Strata + Ollama for vision work
+
+Ollama runs the vision models; Strata consumes them through an
+OpenAI-compatible provider entry (`%USERPROFILE%\.strata\data\model-providers.json`):
+
+```json
+{
+  "kind": "custom",
+  "name": "qwen2.5vl 7b",
+  "baseUrl": "http://localhost:11434/v1",
+  "protocol": "openai-chat",
+  "models": [{ "id": "qwen2.5vl:7b", "vision": true }]
+}
+```
+
+So in a Strata session, image-based tasks can be routed to the local vision
+model while text/reasoning stays on the native Qwen engine. Details and usage
+patterns live in [ollama-vision.md](ollama-vision.md).
 
 ## Configuration notes
 
-- **Approval policy:** set to `never` (user directive, 2026-12-28) — the
-  agent runs commands without asking for confirmation each time. Use this
-  only on a trusted machine; consider `ask` when experimenting with
-  destructive operations.
-- Workspace is the working directory for agent sessions; project notes go
-  in `project.md` at the workspace root and are never committed to git.
+- **Approval policy:** `never` (user directive, 2026-12-28) — the agent runs
+  commands without confirmation prompts. On a trusted machine only.
+- Workspace is the working directory for agent sessions; project notes go in
+  `project.md` at the workspace root and are never committed to git.
 - Skills available: `hardware-report`, `code-review`, `commit-messages`.
-
-## Working with Strata in this project
-
-1. Open a session in the workspace folder.
-2. The agent has PowerShell access (`pwsh` tool), browser, and memory tools.
-3. Per-ticket git workflow is used on this repo: branch → build/test →
-   commit → PR → self-merge → close issue → next ticket.
 
 ## Verified
 
-- `strata --version` → 0.2.41
-- `gh auth status` → logged in as **dherman516** (keyring, HTTPS)
-- Workspace and memory tools operational
+- `strata --version` → 0.2.41; `strata doctor` → components ok
+- `strata models list` → both Qwen4-35B-A3B configs present
+- `gh auth status` → logged in as **dherman516** (scopes include delete_repo)
+- Ollama 0.40.26 serving at localhost:11434 with qwen2.5vl:7b + llama3.2-vision

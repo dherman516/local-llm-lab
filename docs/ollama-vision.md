@@ -1,6 +1,24 @@
-# Ollama with Image-Based (Vision) LLMs
+# Ollama with Image-Based (Vision) LLMs — Setup 2
 
-Using Ollama 0.40.26 with vision models on this machine.
+**Setup 2** of this project: Strata handles text/reasoning with its native
+Qwen engine (setup 1, see setup-strata.md); image-based work is routed to
+Ollama's vision models through an OpenAI-compatible provider.
+
+## How the two setups connect
+
+Strata's provider config (`%USERPROFILE%\.strata\data\model-providers.json`)
+registers Ollama as a custom provider:
+
+- `baseUrl`: `http://localhost:11434/v1` (Ollama's OpenAI-compatible endpoint)
+- `protocol`: `openai-chat`
+- model: `qwen2.5vl:7b`, flagged `vision: true`
+
+So any Strata tool/session that can pick a model can send image tasks to the
+local vision model while keeping reasoning on the native engine. Both engines
+can run at once — just watch RAM (32 GB total; Qwen4-35B-A3B + a 7B vision
+model together is fine, but leave headroom).
+
+## Using Ollama directly (outside Strata)
 
 ## Installed vision models
 
