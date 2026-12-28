@@ -1,29 +1,27 @@
 # Local LLM Lab
 
-Personal project for running and tuning local LLMs on my desktop, using
-**Strata** as the agent workspace and **Ollama** as the inference engine.
+Personal project for running and tuning local LLMs on my desktop with two
+complementary setups, both driven through **Strata**:
 
-## What's here
+| # | Setup | Engine | Use |
+|---|-------|--------|-----|
+| 1 | **Strata native inference** | Strata's own engine serving Qwen4-35B-A3B | Main agent/text/reasoning work |
+| 2 | **Strata + Ollama vision** | Ollama serving qwen2.5vl:7b via OpenAI-compatible API | Image-based work (screenshots, OCR, image QA) |
+
+## Documents
 
 | Doc | Contents |
 |-----|----------|
 | [docs/hardware.md](docs/hardware.md) | My machine: CPU, GPU, RAM, disk — and what it can run |
-| [docs/setup-strata.md](docs/setup-strata.md) | How Strata was installed and configured on this box |
-| [docs/tuning.md](docs/tuning.md) | Runtime tuning: threads, context, memory, what helped |
-| [docs/ollama-vision.md](docs/ollama-vision.md) | Using Ollama with image-based (vision) LLMs |
+| [docs/setup-strata.md](docs/setup-strata.md) | Strata install, both setups, and how they connect |
+| [docs/tuning.md](docs/tuning.md) | Runtime tuning: engine settings, threads, memory |
+| [docs/ollama-vision.md](docs/ollama-vision.md) | Setup 2 in detail: Ollama vision models and API usage |
 
 ## Goal
 
-Get reasoning ("thinking") model output to a comfortable **>50–60 tokens/sec**
-on this hardware. Every speed-up idea is tracked as a GitHub issue with a
-concrete validation metric. See the [open issues](../../issues) for the
-experiment queue.
-
-## Current state (as of 2026-12-28)
-
-- Ollama 0.40.26, vision models pulled: `qwen2.5vl:7b`, `llama3.2-vision`
-- CPU-only inference today (AMD RX 6650 XT GPU acceleration not yet working — see issues)
-- Next step: baseline benchmark, then work the issue queue one at a time
+Get reasoning ("thinking") output to a comfortable **>50–60 tokens/sec**.
+Every speed-up idea is tracked as a GitHub issue with a concrete validation
+metric — see the [open issues](../../issues) for the experiment queue.
 
 ## Workflow
 
