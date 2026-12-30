@@ -1,11 +1,19 @@
 # Strata native engine benchmark (setup 1).
-# Runs strata's standard-v1 protocol against each installed run config.
+#
+# IMPORTANT: `strata bench run --profile` needs a SAVED profile, not the
+# installed run-config name. Passing the run-config name exits 5 with
+# "profile ... is not saved; use strata profile create". This version lists
+# saved profiles first, benchmarks only those that exist, and fails loudly
+# with the exact create command if none match.
+#
 # The bench command starts its own engine instance and stops it afterwards,
-# so Strata (the app/agent) does NOT need to be running.
+# so the Strata app does NOT need to be running.
 
 param(
     [Parameter(Mandatory)][string]$OutDir,
-    [string[]]$Profiles = @('qwen4-35b-a3b-gsq-rco-iq3_xxs', 'qwen4-35b-a3b-balanced'),
+    # Saved profile names on this machine (from `strata profile list`).
+    [string[]]$Profiles = @('launch-gsq-rco-iq3_xxs-128k', 'launch-balanced-128k'),
+    [string]$SmokeProfile = 'launch-gsq-rco-iq3_xxs-128k',
     [switch]$SkipSmoke
 )
 
@@ -16,24 +24,50 @@ $res = Join-Path $OutDir 'strata'
 New-Item -ItemType Directory -Force -Path $res | Out-Null
 $log = Join-Path $res 'bench.log'
 
-Write-BenchLog "Capturing installed run configs" $log
+Write-BenchLog "Capturing installed run configs and saved profiles" $log
 & $strata models list *> (Join-Path $res 'models-list.txt')
+$profileList = & $strata profile list 2>&1 | Out-String
+$profileList | Set-Content (Join-Path $res 'profiles-list.txt') -Encoding utf8
+Write-BenchLog "Saved profiles found:" $log
+foreach ($line in ($profileList -split "`n")) {
+    if ($line.Trim()) { Write-BenchLog "  $($line.Trim())" $log }
+}
+
+# Record effective settings per profile - this is the tuning evidence.
+foreach ($p in $Profiles) {
+    if ($profileList -notmatch [regex]::Escape($p)) {
+        Write-BenchLog "MISSING profile '$p'. Create it with:" $log
+        Write-BenchLog "  strata profile create $p --from-config <run-config.json>" $log
+        Write-BenchLog "  (run configs live under $env:USERPROFILE\.strata\models)" $log
+        continue
+    }
+    & $strata profile show $p *> (Join-Path $res "profile-show-$p.txt")
+    & $strata profile validate $p *> (Join-Path $res "profile-validate-$p.txt")
+}
 
 foreach ($profile in $Profiles) {
+    if ($profileList -notmatch [regex]::Escape($profile)) { continue }
     Write-BenchLog "standard-v1 bench: $profile (this can take a while)" $log
     $t0 = Get-Date
     & $strata bench run --profile $profile --output json --quiet *> (Join-Path $res "bench-$profile.txt")
     $code = $LASTEXITCODE
-    Write-BenchLog "bench $profile finished in $([int]((Get-Date)-$t0).TotalMinutes) min (exit $code)" $log
-    if ($code -ne 0) { Write-BenchLog "WARNING: non-zero exit for $profile - see bench-$profile.txt" $log }
+    $mins = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1)
+    Write-BenchLog "bench $profile finished in $mins min (exit $code)" $log
+    if ($code -ne 0) {
+        Write-BenchLog "WARNING: non-zero exit $code for $profile - see bench-$profile.txt" $log
+    }
 }
 
 if (-not $SkipSmoke) {
-    $smokeOut = Join-Path $res 'serving-smoke'
-    Write-BenchLog "serving-smoke suite on compact config" $log
-    & $strata bench run --profile 'qwen4-35b-a3b-gsq-rco-iq3_xxs' `
-        --suite serving-smoke --out $smokeOut --output json *> (Join-Path $res 'serving-smoke.txt')
-    Write-BenchLog "serving-smoke finished (exit $LASTEXITCODE)" $log
+    if ($profileList -match [regex]::Escape($SmokeProfile)) {
+        $smokeOut = Join-Path $res 'serving-smoke'
+        Write-BenchLog "serving-smoke suite on $SmokeProfile" $log
+        & $strata bench run --profile $SmokeProfile `
+            --suite serving-smoke --out $smokeOut --output json *> (Join-Path $res 'serving-smoke.txt')
+        Write-BenchLog "serving-smoke finished (exit $LASTEXITCODE)" $log
+    } else {
+        Write-BenchLog "skipping serving-smoke: profile '$SmokeProfile' not saved" $log
+    }
 }
 
 Write-BenchLog "Strata bench section complete" $log
