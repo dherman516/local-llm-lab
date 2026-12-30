@@ -16,7 +16,7 @@ practical daily driver on this machine despite being far larger than 7B.
 ## CPU — AMD Ryzen 7 5700X
 
 - 8 cores / 16 threads, 3.4 GHz base (boosts higher)
-- This is the main workhorse today: all inference runs on CPU
+- Main workhorse for setup 1 (Strata native): ~15 tok/s decode measured
 - Good single-thread speed, decent AVX2 support
 - Memory bandwidth is the binding constraint for CPU inference — quantization
   and KV-cache size matter more than raw core count
@@ -26,14 +26,13 @@ practical daily driver on this machine despite being far larger than 7B.
 ## GPU — AMD Radeon RX 6650 XT
 
 - 8 GB GDDR6 (WMI under-reports it as ~4 GB)
-- **The catch:** ROCm does not officially support gfx1032, so Ollama's
-  Windows build falls back to CPU. Strata's engine likewise has no GPU path
-  on this card today.
-- Two possible unlocks, both tracked in issue #2:
-  - ROCm override (`HSA_OVERRIDE_GFX_VERSION=10.3.0`, since gfx1030 is supported)
-  - Vulkan backend, if the engine exposes one
-- 8 GB VRAM is enough for the hot layers of the compact Qwen config with
-  CPU offload of the rest — worth pursuing as the single biggest win.
+- **Measured 2026-12-30: Ollama runs qwen2.5vl:7b at 100% GPU** (`ollama ps`
+  confirms placement; 54.9 tok/s, 5.3 GB resident). The earlier "CPU-only"
+  assumption was wrong — the backend Ollama uses for gfx1032 is unidentified
+  (issue #2 tracks confirming it and whether it can be pushed further).
+- Strata's engine ships **hip** packages (`0.1.94`, `0.1.99`), i.e. a ROCm/HIP
+  build exists for RDNA2 — whether it actually uses this card is open (issue #2).
+- 8 GB VRAM fits 7B-class models whole; 35B MoE would need layer offload.
 - No NVIDIA card / no CUDA path available.
 
 ## Memory — 32 GB RAM
@@ -56,7 +55,7 @@ practical daily driver on this machine despite being far larger than 7B.
 | Small-activation MoE (Qwen4-35B-A3B, ~3B active) | Yes | **Daily driver for setup 1** — size on disk is large, compute per token is small |
 | Llama 3.2 3B, Qwen3 4B | Yes, fast | Best raw CPU speed candidates; good speculative-decoding drafts (issue #6) |
 | 7B Q4_K_M (Llama, Qwen, DeepSeek-R1 distills) | Yes | ~10–20 tok/s on CPU today |
-| 7B vision (qwen2.5vl:7b, llama3.2-vision) | Yes | Setup 2 — slow-ish but usable for image QA; prefill cost scales with image tokens (issue #8) |
+| 7B vision (qwen2.5vl:7b, llama3.2-vision) | Yes | Setup 2 — qwen2.5vl:7b measured **54.9 tok/s at 100% GPU**; llama3.2-vision broken (issue #12); prefill scales with image tokens (issue #8) |
 | 13–14B Q4 | Tight | Fits RAM, slow |
 | 30B+ dense MoE with many active params | Borderline | Fits in RAM but crawls without GPU acceleration |
 
