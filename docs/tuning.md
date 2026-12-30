@@ -8,11 +8,42 @@ experiments land; each links to the issue that produced it.
 - **Setup 2 (Ollama vision):** tune via Ollama env vars / model options
   (`num_thread`, `num_ctx`, KV cache, quantization).
 
-## Baseline (before tuning)
+## Baseline (measured 2026-12-30, run `bench/results/20261230-172958`, Strata 0.2.41)
 
-- Setup 1: Qwen4-35B-A3B, gsq-rco-iq3_xxs config, Strata engine defaults
-- Setup 2: Ollama 0.40.26, qwen2.5vl:7b and llama3.2-vision on disk, defaults
-- No `num_thread`, `num_ctx`, or quantization overrides applied yet
+**Setup 1 — Strata native, `launch-balanced-128k` (Qwen4-35B-A3B, standard-v1):**
+
+| Metric | Median | Range (n=3) |
+|--------|--------|-------------|
+| decode_tps (short prompts) | 14.8 | 13.7–14.9 |
+| decode_tps (4k prompts) | 15.7 | 13.8–16.1 |
+| decode_tps (16k prompts) | 15.3 | 14.7–17.8 |
+| prompt_tps (4k prompts) | 117.7 | 116.9–117.7 |
+| prompt_tps (16k prompts) | 105.1 | 105.0–105.3 |
+| decode_tps (sanity, ≤2048 tok) | 14.7–19.2 | — |
+
+Quality gates: 10/12 passed (instruction 3/4, retrieval 3/4, tool_call 4/4).
+Evidence: `bench-launch-balanced-128k.txt` and
+`bench/results/2026-12-30-standard-rx-6650-xt-9f0fae06/results.json`.
+
+**Setup 1 — `launch-gsq-rco-iq3_xxs-128k`: was BROKEN** on 0.2.41 — engine
+component `strata-vision.exe` missing from the `0.1.83-hip-rdna2` package.
+The 2026-12-30 Strata update (0.2.47 / build 0.1.99) replaced it with
+`0.1.94-hip` and `0.1.99-hip` packages; re-benchmark after model downloads
+finish to see if the compact config is restored.
+
+**Setup 2 — Ollama 0.40.26, qwen2.5vl:7b (512 tokens × 3 repeats):**
+
+| Threads | Mean tok/s | Spread | Placement |
+|---------|-----------|--------|-----------|
+| default | **54.89** | 0.0% | 100% GPU |
+| t4 | 54.29 | 3.1% | 100% GPU |
+| t8 | 54.28 | 3.2% | 100% GPU |
+| t12 | 54.29 | 3.3% | 100% GPU |
+| t16 | 54.28 | 3.3% | 100% GPU |
+
+`ollama ps` reports **100% GPU** — the RX 6650 XT IS used by Ollama
+(overturning the earlier "CPU-only" assumption). The 5.3 GB model fits the
+8 GB card. llama3.2-vision still fails to load (issue #12).
 
 ## Principles for this machine
 
@@ -34,7 +65,19 @@ experiments land; each links to the issue that produced it.
 
 | Date | Setup | Change | Model | Result | Verdict |
 |------|-------|--------|-------|--------|---------|
-| — | — | pending first benchmark | — | — | — |
+| 2026-12-30 | 2 | baseline + thread sweep 0/4/8/12/16 | qwen2.5vl:7b | default 54.89 tok/s, flat across threads, 100% GPU | default threads win; sweep moot on GPU |
+| 2026-12-30 | 1 | standard-v1 baseline | Qwen4-35B-A3B balanced | decode ~14.8–15.7 tok/s, prompt up to 117.7 | CPU baseline, ~3.5× below 50–60 target |
+| 2026-12-30 | 1 | standard-v1 baseline | gsq-rco-iq3_xxs | engine component missing (strata-vision.exe) | blocked on 0.2.41; retest on 0.2.47 |
+| 2026-12-30 | 2 | load test | llama3.2-vision | "unknown model architecture: mllama" | broken — issue #12 |
+| 2026-12-30 | — | Strata updated 0.2.41 → 0.2.47 (build 0.1.99); new hip engine packages 0.1.94 + 0.1.99 | — | model downloads in progress | re-benchmark when settled |
+
+## Next candidates
+
+- `strata tune auto` — Strata's own bounded sweep (~20 min, saves a preset);
+  the natural follow-up for the setup 1 CPU baseline (issues #3/#5).
+- Re-run the harness on 0.2.47 once downloads finish: does the compact
+  (gsq) config work now, and did the engine update move decode_tps?
+- Identify which GPU backend Ollama uses for the RX 6650 XT (issue #2).
 
 ## How we measure
 

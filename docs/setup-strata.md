@@ -11,14 +11,16 @@ Strata is used in **two setups** on this box:
 - Installed from the official Strata installer for Windows.
 - Lives at `C:\Users\dherm\AppData\Local\Strata`
 - CLI on PATH: `C:\Users\dherm\AppData\Local\Strata\terminal\current\bin\strata.cmd`
-- Version at setup time: **strata 0.2.41** (build 0.1.93)
+- Version: **strata 0.2.47** (build 0.1.99) — updated 2026-12-30 from 0.2.41 (build 0.1.93)
+- Engine packages present: `0.1.94-windows-x86_64-hip`, `0.1.99-windows-x86_64-hip`
+  (the older `0.1.83-hip-rdna2` package that broke the compact config is gone)
 
 ## Components
 
 | Component | Path |
 |-----------|------|
 | Terminal / CLI | `%LOCALAPPDATA%\Strata\terminal\current` |
-| Bundled Python (3.12.15) | `%LOCALAPPDATA%\Strata\components\control\0.1.93\python\python.exe` |
+| Bundled Python (3.12.15) | `%LOCALAPPDATA%\Strata\components\control\0.1.99\python\python.exe` |
 | Engine components | `%LOCALAPPDATA%\Strata\components` (control, shapes) |
 | Agent data / skills | `%USERPROFILE%\.strata\data\agent` |
 | Local model configs | `%USERPROFILE%\.strata\models` |
@@ -80,7 +82,9 @@ patterns live in [ollama-vision.md](ollama-vision.md).
 
 ## Verified
 
-- `strata --version` → 0.2.41; `strata doctor` → components ok
+- `strata --version` → 0.2.47 (build 0.1.99); `strata doctor` → components ok
+- Saved profiles: `app-1`, `launch-balanced-128k`, `launch-gsq-rco-iq3_xxs-128k`
+  (bench uses the saved profiles, NOT the run-config names — exit 5 otherwise)
 - `strata models list` → both Qwen4-35B-A3B configs present
 - `gh auth status` → logged in as **dherman516** (scopes include delete_repo)
 - Ollama 0.40.26 serving at localhost:11434 with qwen2.5vl:7b + llama3.2-vision
