@@ -11,9 +11,11 @@
 
 param(
     [Parameter(Mandatory)][string]$OutDir,
-    # Saved profile names on this machine (from `strata profile list`).
-    [string[]]$Profiles = @('launch-gsq-rco-iq3_xxs-128k', 'launch-balanced-128k'),
-    [string]$SmokeProfile = 'launch-gsq-rco-iq3_xxs-128k',
+    # Saved profiles to bench. Default: EVERY saved "launch-*" profile found
+    # via `strata profile list` (so new models are covered automatically).
+    [string[]]$Profiles = @(),
+    # Profile for the serving-smoke suite. Default: first bench profile.
+    [string]$SmokeProfile = '',
     [switch]$SkipSmoke
 )
 
@@ -32,6 +34,15 @@ Write-BenchLog "Saved profiles found:" $log
 foreach ($line in ($profileList -split "`n")) {
     if ($line.Trim()) { Write-BenchLog "  $($line.Trim())" $log }
 }
+
+# Auto-cover every saved launch-* profile unless explicitly overridden.
+if ($Profiles.Count -eq 0) {
+    $Profiles = @($profileList -split "`n" |
+        ForEach-Object { ($_.Trim() -split '\s+')[0] } |
+        Where-Object { $_ -like 'launch-*' })
+    Write-BenchLog "Auto-selected profiles: $($Profiles -join ', ')" $log
+}
+if (-not $SmokeProfile -and $Profiles.Count -gt 0) { $SmokeProfile = $Profiles[0] }
 
 # Record effective settings per profile - this is the tuning evidence.
 foreach ($p in $Profiles) {
