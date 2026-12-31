@@ -70,14 +70,25 @@ finish to see if the compact config is restored.
 | 2026-12-30 | 1 | standard-v1 baseline | gsq-rco-iq3_xxs | engine component missing (strata-vision.exe) | blocked on 0.2.41; retest on 0.2.47 |
 | 2026-12-30 | 2 | load test | llama3.2-vision | "unknown model architecture: mllama" | broken — issue #12 |
 | 2026-12-30 | — | Strata updated 0.2.41 → 0.2.47 (build 0.1.99); new hip engine packages 0.1.94 + 0.1.99 | — | model downloads in progress | re-benchmark when settled |
+| 2026-12-30 | 1 | all-profile run 21:24 (run `20261230-212420`) | Qwen4-35B-A3B balanced | exit 6 after 1.5 min: **fatal GPU error "layer 1 never rang (unspecified launch failure)"**; user observed RAM → ~0 during the run (23 GB model + 10.7 GB PLE experts + 128k ctx + kv-grow on 32 GB) | likely memory exhaustion, not a kernel bug — issue filed with small-context retest plan |
+| 2026-12-30 | 1 | all-profile run 21:24 | glimmer-gsq-rco-iq3_s | full 22-stage suite in 128 min: decode 4.23 tok/s, prompt 11.4–12.4, 16k TTFT ~917 s, quality 11/12, status nonconforming (prompt-4k excluded by cache-reuse rule) | runs end-to-end but ~3.5× slower than CPU balanced; GPU shape not winning |
+| 2026-12-30 | 1 | all-profile run 21:24 | gsq-rco-iq3_xxs | exit 6 in 4 s: profile pinned to stale 0.1.83 engine, strata-vision.exe removed | confirms issue #16 on 0.2.47; needs model setup re-run |
+| 2026-12-31 | 1 | all-profile run 21:24 (cont.) | inkling-2-mini-sq-20 | decode ~0.30–0.37 tok/s, prompt 1.1–12.4, TTFT 38 s–1122 s; 16k stage timed out 3×; killed at stage 17/22 after ~5.7 h | not stuck — pathologically slow (19.4 GB weights vs 8 GB graphics memory); perf issue filed |
 
 ## Next candidates
 
+- Fix the gsq profile by re-running model setup on 0.2.47 (issue #16) — its
+  config still points at the removed 0.1.83 engine.
+- Diagnose the balanced crash under memory pressure (RAM → ~0 observed):
+  retest with small context / expert-cache off before assuming a gfx1032
+  kernel bug (issue filed with the retest plan).
+- Inkling-2-mini: find why decode sits at ~0.33 tok/s (weights far exceed the
+  8 GB of graphics memory — likely streaming); test its native vision path (#13).
 - `strata tune auto` — Strata's own bounded sweep (~20 min, saves a preset);
   the natural follow-up for the setup 1 CPU baseline (issues #3/#5).
-- Re-run the harness on 0.2.47 once downloads finish: does the compact
-  (gsq) config work now, and did the engine update move decode_tps?
 - Identify which GPU backend Ollama uses for the RX 6650 XT (issue #2).
+- Bench harness now caps each profile at 180 min (`-BenchTimeoutMin`) and kills
+  the engine tree on timeout, so one slow model can't consume a whole night.
 
 ## How we measure
 
