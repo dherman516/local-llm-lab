@@ -16,6 +16,11 @@ param(
     [string[]]$Profiles = @(),
     # Profile for the serving-smoke suite. Default: first bench profile.
     [string]$SmokeProfile = '',
+    # Wall-clock cap per profile. A slow model (inkling: ~0.33 tok/s decode)
+    # can legitimately take hours; the cap kills the engine tree and moves on
+    # instead of eating the night. 180 min covers the observed glimmer run
+    # (128 min) with headroom.
+    [int]$BenchTimeoutMin = 180,
     [switch]$SkipSmoke
 )
 
@@ -58,10 +63,21 @@ foreach ($p in $Profiles) {
 
 foreach ($profile in $Profiles) {
     if ($profileList -notmatch [regex]::Escape($profile)) { continue }
-    Write-BenchLog "standard-v1 bench: $profile (this can take a while)" $log
+    $benchFile = Join-Path $res "bench-$profile.txt"
+    Write-BenchLog "standard-v1 bench: $profile (capped at $BenchTimeoutMin min)" $log
     $t0 = Get-Date
-    & $strata bench run --profile $profile --output json --quiet *> (Join-Path $res "bench-$profile.txt")
-    $code = $LASTEXITCODE
+    $proc = Start-Process -FilePath $strata `
+        -ArgumentList @('bench', 'run', '--profile', $profile, '--output', 'json', '--quiet') `
+        -RedirectStandardOutput $benchFile -RedirectStandardError "$benchFile.err" `
+        -NoNewWindow -PassThru
+    if (-not $proc.WaitForExit($BenchTimeoutMin * 60 * 1000)) {
+        Write-BenchLog "TIMEOUT: $profile exceeded $BenchTimeoutMin min - killing engine tree (PID $($proc.Id))" $log
+        & taskkill /PID $proc.Id /T /F *> $null
+        Start-Sleep -Seconds 3
+        Write-BenchLog "  partial results kept in $(Split-Path $benchFile -Leaf); moving to next profile" $log
+        continue
+    }
+    $code = $proc.ExitCode
     $mins = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1)
     Write-BenchLog "bench $profile finished in $mins min (exit $code)" $log
     if ($code -ne 0) {
